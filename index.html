@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vietnam Trip Converter</title>
+<meta name="claude:search" content="A phone currency converter for rupees, US dollars and Vietnamese dong. Type an amount to convert it, edit the exchange rates, and check a quick price table. Green and blue design.">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#0b4f8a">
+<style>
+:root{--bg:#eef5f4;--card:#fff;--ink:#10262e;--mute:#567079;--blue:#0b4f8a;--green:#0f7b5f;--in:#fff2a8;--out:#c6efce;--line:#c5d9d8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b181d;--card:#13262d;--ink:#e8f3f2;--mute:#9bb5bb;--blue:#7cc0f5;--green:#5fd1ad;--in:#4a4214;--out:#163f2e;--line:#2b4650;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b181d;--card:#13262d;--ink:#e8f3f2;--mute:#9bb5bb;--blue:#7cc0f5;--green:#5fd1ad;--in:#4a4214;--out:#163f2e;--line:#2b4650;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+main{max-width:460px;margin:auto;padding:16px}
+h1{font-size:1.4rem;color:var(--blue);margin:4px 0}
+h2{font-size:1.05rem;color:var(--green);margin:0 0 8px}
+p{color:var(--mute);margin:4px 0 12px;font-size:.9rem}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:.85rem;color:var(--mute);margin-bottom:4px}
+.row{display:flex;gap:8px}
+input{width:100%;min-width:0;font:700 1.5rem system-ui;background:var(--in);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px}
+button{font:600 .9rem system-ui;background:none;color:var(--blue);border:1px solid var(--line);border-radius:10px;padding:0 14px;min-height:44px}
+output{display:block;background:var(--out);border-radius:10px;padding:12px;margin-top:8px;font-size:1.7rem;font-weight:800;overflow-wrap:anywhere}
+.rates input{font-size:1.15rem;margin-bottom:10px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.92rem;margin-bottom:12px}
+td,th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right}
+th{color:var(--green)}
+</style></head><body><main>
+<h1>Vietnam Trip Converter</h1>
+<p id="stamp"></p>
+<div id="conv"></div>
+<section class="rates"><h2>Exchange rates</h2>
+<label for="ri">₹ for 1 US$</label><input id="ri" inputmode="decimal">
+<label for="rv">₫ for 1 US$</label><input id="rv" inputmode="decimal">
+<label for="rc">₫ for ₹1 at the counter (optional)</label><input id="rc" inputmode="decimal">
+<button id="def">Restore 17 Dec 2026 rates</button>
+<p>Indicative rates. Bank and exchange counter rates may differ. They don’t update automatically.</p></section>
+<section><h2>Quick reference</h2><div id="ref"></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const DEF={ri:'92.305',rv:'26113',rc:'',date:'17 Dec 2026'};
+let st={...DEF};
+try{st={...DEF,...JSON.parse(localStorage.getItem('trip')||'{}')}}catch(e){}
+const save=()=>{try{localStorage.setItem('trip',JSON.stringify(st))}catch(e){}};
+const num=s=>{const n=Number(String(s||'').replace(/,/g,''));return n>0?n:0};
+const fmt=(n,c)=>!isFinite(n)||!n?'–':c==='₫'?Math.round(n).toLocaleString('en-US')+' ₫':c+n.toLocaleString(c==='₹'?'en-IN':'en-US',{maximumFractionDigits:2});
+const C=[['a','Rupees to US dollars','₹','$'],['b','Rupees to dong','₹','₫'],['c','US dollars to dong','$','₫']];
+const rate=k=>{const i=num(st.ri),v=num(st.rv);return k==='a'?(i?1/i:0):k==='b'?(num(st.rc)||(i?v/i:0)):v};
+$('conv').innerHTML=C.map(([k,t,f])=>`<section><h2>${t}</h2><label for="${k}">Amount in ${f}</label><div class="row"><input id="${k}" inputmode="decimal" placeholder="0"><button data-k="${k}">Clear</button></div><output id="o${k}" for="${k}"></output><p id="r${k}" style="margin:6px 0 0"></p></section>`).join('');
+function draw(){
+  C.forEach(([k,,f,t])=>{const r=rate(k);$('o'+k).textContent=fmt(num(st[k])*r,t);
+    $('r'+k).textContent=r?`${f}1 = ${t==='$'?'$'+r.toFixed(6):r.toLocaleString('en-US',{maximumFractionDigits:2})+' ₫'}`:'Enter the rates below'});
+  const tb=(h,a)=>'<table><tr>'+h.map(x=>`<th>${x}</th>`).join('')+'</tr>'+a.map(r=>'<tr>'+r.map(x=>`<td>${x}</td>`).join('')+'</tr>').join('')+'</table>';
+  $('ref').innerHTML=tb(['INR','USD','VND'],[100,500,1000,2000,5000,10000,20000].map(n=>[fmt(n,'₹'),fmt(n*rate('a'),'$'),fmt(n*rate('b'),'₫')]))
+   +tb(['USD','INR','VND'],[10,20,50,100,200,500].map(n=>[fmt(n,'$'),fmt(n*num(st.ri),'₹'),fmt(n*rate('c'),'₫')]));
+  $('stamp').textContent='Rates dated '+st.date;
+}
+const fill=()=>['a','b','c','ri','rv','rc'].forEach(k=>$(k).value=st[k]||'');
+document.addEventListener('input',e=>{const k=e.target.id;st[k]=e.target.value;
+  if(k[0]==='r')st.date=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+  save();draw()});
+document.addEventListener('click',e=>{const k=e.target.dataset.k;
+  if(k)st[k]='';else if(e.target.id==='def')Object.assign(st,DEF);else return;
+  save();fill();draw()});
+fill();draw();
+</script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script>
+</body></html>
